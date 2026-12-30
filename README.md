@@ -5,7 +5,7 @@ Review the product analytics of one pull request. A new or changed user flow mus
 ## Install
 
 ```sh
-rein install -g github:rein-pdm/rein-analytics-review#v0.1.1
+rein install -g github:rein-pdm/rein-analytics-review#v0.1.2
 ```
 
 ## Use
@@ -21,3 +21,7 @@ The rules and their severity are in [main.rein](main.rein).
 ```sh
 rein check . && sh facts/test-analytics-facts.sh && sh test-flow.sh
 ```
+
+## License
+
+[PolyForm Shield 1.0.0](LICENSE).
