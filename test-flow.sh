@@ -32,7 +32,8 @@ import json, sys
 f = dict(deployed=True, gap_from_pr=False, user_flow=True, has_sdk=True,
          main_flow=True, start_sent=True, success_sent=True, can_fail=False,
          failure_sent=True, naming_matches=True, identified=True, pii=False,
-         secrets=False, queued=True, details="D")
+         secrets=False, queued=True, details="D", failure_kind="none",
+         command="-", error_text="-", run_code="-")
 for a in sys.argv[1:]:
     k, v = a.split("=", 1)
     f[k] = {"true": True, "false": False}.get(v, v)
@@ -56,4 +57,12 @@ has "secrets on a main flow are Major" 'for secrets with "Major: analytics:"' \
   "$(facts secrets=true)"
 has "personal data alone is Minor" 'each starting "Minor: analytics: "' "$(facts pii=true)"
 has "clean details give -" 'or "-" when the details are "-"' "$(facts details=-)"
+# A failed read gives the not-checked line on the path of every branch.
+lost='failure_kind=command_failed command=C error_text=E run_code=R'
+line='Minor: analytics: not checked: we could not read PR. Command: C. Error: E. Run code: R. Fix: run the review again.'
+has "failed read, no SDK from this PR" "$line" "$(facts $lost has_sdk=false gap_from_pr=true)"
+has "failed read, no user flow" "$line" "$(facts $lost user_flow=false)"
+has "failed read, Major path" "$line" "$(facts $lost secrets=true)"
+has "failed read, Minor path" "$line" "$(facts $lost)"
+lacks "failed read never reads as passed" 'Set found to "-"' "$(facts $lost user_flow=false)"
 exit $fail

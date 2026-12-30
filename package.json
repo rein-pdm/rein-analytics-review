@@ -1,11 +1,11 @@
 {
   "name": "analytics-review",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Review the product analytics of a pull request: events of the changed user flow, naming, identify, personal data and secrets.",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "repository": "github:rein-pdm/rein-analytics-review",
   "keywords": ["rein", "analytics", "code-review"],
-  "files": ["**/*.rein", "facts/analytics-facts.sh", "README.md", "rein.json"],
+  "files": ["**/*.rein", "facts/analytics-facts.sh", "run-code.sh", "README.md", "rein.json"],
   "engines": { "rein": "^0.1.39" }
 }

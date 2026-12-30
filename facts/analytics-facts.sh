@@ -3,26 +3,35 @@
 # judges it; this script only finds lines in the diff.
 # Usage: facts/analytics-facts.sh <pr>
 set -euo pipefail
-# On any failure, print one JSON object that says the facts were not read,
-# with a run code, so the check never judges from silent, empty evidence.
-run_code=${CLAUDE_CODE_SESSION_ID:-$(date -u +%Y%m%dT%H%M%SZ)-$$}
+# On any failure, print one JSON object with the failure fields of main.rein,
+# so the check never judges from silent, empty evidence.
+run_code=$(sh "$(dirname "$0")/../run-code.sh")
+pr=${1:-}
 printed=
 err=
+# Redact credentials, drop what breaks a JSON string, cut to 200 chars.
+clean() {
+  sed -E 's#://[^/ @]+@#://[redacted]@#g
+    s#(gh[a-z]_|github_pat_)[A-Za-z0-9_]+#[redacted]#g' |
+    tr -d '"\\[:cntrl:]' | cut -c1-200
+}
 finish() {
   rc=$?
   set +e
   [ -n "$printed" ] && { rm -f "$err"; return; }
   # The cause is the first line a failed command wrote, else the exit status.
-  cause=$(head -n 1 "$err" 2>/dev/null | tr -d '"\\[:cntrl:]' | cut -c1-120)
+  cause=$(head -n 1 "$err" 2>/dev/null | clean)
   rm -f "$err"
   if [ -z "$cause" ]; then cause="exit status $rc"; fi
-  printf '{"not_checked":"analytics-facts.sh failed: %s (run code %s)"}\n' "$cause" "$run_code"
+  printf '{"failure_kind":"command_failed","command":"%s","error_text":"%s","run_code":"%s"}\n' \
+    "$(printf '%s' "facts/analytics-facts.sh $pr" | clean)" "$cause" \
+    "$(printf '%s' "$run_code" | clean)"
   exit 0
 }
 trap finish EXIT
 err=$(mktemp)
 exec 2>"$err"
-pr="${1:?usage: analytics-facts.sh <pr>}"
+: "${1:?usage: analytics-facts.sh <pr>}"
 
 diff=$(gh pr diff "$pr")
 # Each added line as "path: text", from the unified diff.

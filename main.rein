@@ -1,4 +1,5 @@
 import { noAnalytics } from "./no_analytics";
+import { notChecked } from "./errors";
 
 interface Input {
   /** The link of the pull request to review. */
@@ -16,8 +17,8 @@ interface Facts {
   /** First run facts/analytics-facts.sh <pr> from the
    * analytics-review folder (`rein list -l analytics-review`); it prints JSON
    * evidence from the diff for this and the next facts. Judge each from it
-   * and from the code. When it prints not_checked, judge from the code
-   * only and put its text, with the run code, in details.
+   * and from the code. When it prints failure_kind, copy its
+   * failure_kind, command, error_text and run_code to those fields.
    * Does the PR add or change a user-facing flow of an app: a page or
    * route, a form, sign-in or sign-up, a create, run or settings action, an
    * onboarding step or a call to action? No for libraries, CLI tools,
@@ -66,6 +67,18 @@ interface Facts {
   /** Each failed fact above, one line each: "<file>:<line>: <fact name>:
    * <problem> Fix: <fix>". `-` when every fact passed. */
   details: string;
+  /** Did a read of this check stop on a failed command, analytics-facts.sh
+   * included? */
+  failure_kind: "none" | "command_failed";
+  /** The failed command, with no secrets in it. `-` when none. */
+  command: string;
+  /** The first error line only, at most 200 characters. Replace each token,
+   * password, key, cookie and URL credential with [redacted]. Never paste raw
+   * command output. `-` when none. */
+  error_text: string;
+  /** The run code that analytics-facts.sh printed, else what
+   * `echo "$CLAUDE_CODE_SESSION_ID"` prints. `-` when none. */
+  run_code: string;
 }
 
 /**
@@ -87,6 +100,11 @@ export default async function main({ pr }: Input) {
     `Read the diff of ${pr} and the code it touches.
     Answer the whole Facts struct as one JSON object with every field.`,
   );
+
+  if (facts.failure_kind === "command_failed") {
+    return notChecked(target=pr, command=facts.command,
+      error_text=facts.error_text, run_code=facts.run_code);
+  }
 
   if (facts.deployed && !facts.has_sdk && facts.gap_from_pr) {
     return noAnalytics;
