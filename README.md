@@ -5,7 +5,7 @@ Review the product analytics of one pull request. A new or changed user flow mus
 ## Install
 
 ```sh
-rein install -g github:rein-pdm/rein-analytics-review#v0.1.1
+rein install -g github:rein-pdm/rein-analytics-review#v0.1.2
 ```
 
 ## Use
