@@ -1,0 +1,10 @@
+/**
+ * The finding for a deployed service with no product analytics that this PR
+ * makes: a Major line on the PR. A gap that predates the PR is not reported
+ * here. It files no issue and starts no subagent (issue #290).
+ */
+export default function noAnalytics() {
+  return `Set found to one line: "Major: analytics: <file>: this pull
+  request leaves <service name> with no product analytics, which is a bug.
+  Fix: <the fix>". File no issue.`;
+}

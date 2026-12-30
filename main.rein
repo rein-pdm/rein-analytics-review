@@ -1,0 +1,117 @@
+import { noAnalytics } from "./no_analytics";
+
+interface Input {
+  /** The link of the pull request to review. */
+  pr: string;
+}
+
+interface Facts {
+  /** Does the PR change something that is deployed or serves users: a
+   * website, landing page, web app, API, service, bot or app? No for
+   * libraries, CLI tools, docs-only, CI-only and test-only changes. */
+  deployed: boolean;
+  /** Does this PR make the gap: it creates the service, deploys it for the
+   * first time, or removes its analytics? */
+  gap_from_pr: boolean;
+  /** First run facts/analytics-facts.sh <pr> from the
+   * analytics-review folder (`rein list -l analytics-review`); it prints JSON
+   * evidence from the diff for this and the next facts. Judge each from it
+   * and from the code. When it prints not_checked, judge from the code
+   * only and put its text, with the run code, in details.
+   * Does the PR add or change a user-facing flow of an app: a page or
+   * route, a form, sign-in or sign-up, a create, run or settings action, an
+   * onboarding step or a call to action? No for libraries, CLI tools,
+   * backend-only, docs-only, CI-only and test-only changes. */
+  user_flow: boolean;
+  /** Does that service send product analytics AFTER this PR merges: the base
+   * branch with the PR applied? An SDK or module (PostHog, Segment, Amplitude,
+   * Mixpanel, GA or an own wrapper) or an analytics tag. A PR that removes
+   * the analytics answers no. Read the base with gh api
+   * repos/<owner>/<repo>/contents/<path>?ref=<base>. Judge the service the PR
+   * changes, not another part of the repo. */
+  has_sdk: boolean;
+  /** Is the flow new and one of the main flows of the app (sign-up,
+   * sign-in, create, run, onboarding, checkout)? No when the PR only changes
+   * an existing flow or adds a minor one. */
+  main_flow: boolean;
+  /** Does the PR send a named event at the start of each such flow, with
+   * the repo's own analytics module? */
+  start_sent: boolean;
+  /** Does it send a named event when the flow succeeds? */
+  success_sent: boolean;
+  /** Can the flow fail in a way that the person sees (an error state, a
+   * rejected form, a failed request)? */
+  can_fail: boolean;
+  /** When can_fail is yes: does the PR send a failure event? Yes when
+   * can_fail is no. */
+  failure_sent: boolean;
+  /** Do the new event names and property keys follow the naming of the
+   * existing calls in the repo, with no new scheme and no second SDK? Yes
+   * when the PR sends no event. */
+  naming_matches: boolean;
+  /** Does the PR add a sign-in or sign-up, and does it identify the person
+   * after it succeeds, with the repo's identify call? Yes when the PR adds
+   * no sign-in. */
+  identified: boolean;
+  /** Do event properties that the PR adds carry personal data: emails,
+   * names, phone numbers or free text that a person typed? */
+  pii: boolean;
+  /** Do event properties carry a secret, a token, a password or a session
+   * id? */
+  secrets: boolean;
+  /** Does the SDK load lazily, and if so does a call before it is ready get
+   * queued, not dropped? Yes when the SDK loads at once or the PR sends no
+   * event. */
+  queued: boolean;
+  /** Each failed fact above, one line each: "<file>:<line>: <fact name>:
+   * <problem> Fix: <fix>". `-` when every fact passed. */
+  details: string;
+}
+
+/**
+ * Check that a pull request measures the user-facing flow it adds or
+ * changes with the repo's product analytics: a named event at the start and
+ * at the success of the flow, a failure event, the repo's event naming, an
+ * identify call after sign-in, no personal data or secrets in properties,
+ * and no event dropped before a lazy SDK is ready. A deployed or user-facing
+ * service with no product analytics at all is a bug: Major, and reported as
+ * an issue when the PR did not make the gap. It never installs an SDK.
+ * Severity is decided here and is never critical. Missing analytics, missing
+ * start or success events on a new main flow, and secrets in properties, are
+ * Major. Every other gap is Minor.
+ */
+@timeout("30m")
+export default async function main({ pr }: Input) {
+  /** What analytics facts does the diff of the PR show? */
+  const facts: Facts = await request(
+    `Read the diff of ${pr} and the code it touches.
+    Answer the whole Facts struct as one JSON object with every field.`,
+  );
+
+  if (facts.deployed && !facts.has_sdk && facts.gap_from_pr) {
+    return noAnalytics;
+  }
+
+  if (!facts.user_flow || !facts.has_sdk) {
+    return `Set found to "-".`;
+  }
+
+  /** Is an event missing at the start or success of a new main flow? */
+  const measured = facts.start_sent && facts.success_sent;
+  const unmeasured = facts.main_flow && !measured;
+
+  if (unmeasured || facts.secrets) {
+    return `Set found to one line per failed fact in these details. Start
+    the lines for start_sent and success_sent (when main_flow is true) and
+    for secrets with "Major: analytics:", and every other line with
+    "Minor: analytics:", then a space and the detail line, so each line reads
+    "<Severity>: analytics: <file>:<line>: <problem> Fix: <fix>". The
+    details: ${facts.details}`;
+  }
+
+  return `Set found to one line per failed fact in these details, each
+  starting "Minor: analytics: " and then the detail line, so it reads
+  "Minor: analytics: <file>:<line>: <problem> Fix: <fix>", or "-" when the
+  details are "-":
+  ${facts.details}`;
+}
