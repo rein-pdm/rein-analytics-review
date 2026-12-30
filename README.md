@@ -21,3 +21,7 @@ The rules and their severity are in [main.rein](main.rein).
 ```sh
 rein check . && sh facts/test-analytics-facts.sh && sh test-flow.sh
 ```
+
+## License
+
+[PolyForm Shield 1.0.0](LICENSE).
